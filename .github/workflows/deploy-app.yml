@@ -1,0 +1,117 @@
+name: deploy-app
+
+# Build the CV site image on every change to app/. On main, push it to ECR and roll the ECS service.
+#   - Auth is GitHub OIDC -> IAM role (no stored AWS keys). Set repo variable AWS_DEPLOY_ROLE_ARN
+#     from `terraform -chdir=bootstrap output github_deploy_role_arn`.
+#   - Until that variable exists, the workflow still builds the image (so the Dockerfile is tested)
+#     and skips the push/deploy steps.
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/deploy-app.yml"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/deploy-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # needed to request the OIDC token
+
+concurrency:
+  group: deploy-app-${{ github.ref }}
+  cancel-in-progress: false # never cancel a deploy halfway through
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_REPOSITORY: ecs-demo
+  ECS_CLUSTER: ecs-demo-cluster
+  ECS_SERVICE: ecs-demo
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out tags
+        id: meta
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker build \
+            --build-arg APP_VERSION=${{ steps.meta.outputs.short_sha }} \
+            -t app:${{ steps.meta.outputs.short_sha }} \
+            app
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke -p 8080:80 app:${{ steps.meta.outputs.short_sha }}
+          for i in $(seq 1 20); do curl -fs http://localhost:8080/whoami.txt && break; sleep 1; done
+          curl -fs http://localhost:8080/whoami.txt | grep -q "build=${{ steps.meta.outputs.short_sha }}"
+          curl -fs http://localhost:8080/ | grep -q "Tom Onions"
+          curl -fsI http://localhost:8080/ | grep -qi "content-security-policy"
+          echo "Smoke test passed"
+          docker logs smoke
+          docker rm -f smoke
+
+      - name: Decide whether to deploy
+        id: gate
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" && "${{ github.ref }}" == "refs/heads/main" && -n "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Image built and smoke-tested only. Push/deploy needs a push to main and the AWS_DEPLOY_ROLE_ARN repo variable."
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.gate.outputs.deploy == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        if: steps.gate.outputs.deploy == 'true'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image (git SHA + latest)
+        if: steps.gate.outputs.deploy == 'true'
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}"
+          docker tag app:${{ steps.meta.outputs.short_sha }} "$IMAGE:${{ steps.meta.outputs.short_sha }}"
+          docker tag app:${{ steps.meta.outputs.short_sha }} "$IMAGE:latest"
+          docker push "$IMAGE:${{ steps.meta.outputs.short_sha }}"
+          docker push "$IMAGE:latest"
+          echo "Pushed $IMAGE:${{ steps.meta.outputs.short_sha }} (and :latest)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ECR vulnerability scan summary
+        if: steps.gate.outputs.deploy == 'true'
+        continue-on-error: true # informational - don't block the demo on base-image CVEs
+        run: |
+          aws ecr wait image-scan-complete --repository-name "$ECR_REPOSITORY" --image-id imageTag=${{ steps.meta.outputs.short_sha }}
+          COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
+            --image-id imageTag=${{ steps.meta.outputs.short_sha }} \
+            --query 'imageScanFindings.findingSeverityCounts' --output json)
+          echo "Scan findings: $COUNTS"
+          { echo "### ECR scan findings"; echo '```json'; echo "$COUNTS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll the ECS service (if the demo stack is up)
+        if: steps.gate.outputs.deploy == 'true'
+        run: |
+          STATUS=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].status' --output text 2>/dev/null || echo "NONE")
+          if [[ "$STATUS" != "ACTIVE" ]]; then
+            echo "::notice::Demo stack isn't running - image is in ECR and will be used on the next terraform apply."
+            exit 0
+          fi
+          # Task definition points at :latest, so a forced deployment pulls the new image.
+          # Rolling update: new tasks must pass ALB health checks before old ones drain;
+          # the circuit breaker rolls back automatically if they never go healthy.
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --force-new-deployment > /dev/null
+          echo "Rolling deployment started - waiting for the service to stabilise..."
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+          echo "Deployed build ${{ steps.meta.outputs.short_sha }} to $ECS_CLUSTER/$ECS_SERVICE" >> "$GITHUB_STEP_SUMMARY"

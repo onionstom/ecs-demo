@@ -26,6 +26,11 @@ jobs:
       - name: validate
         run: terraform validate
 
+      - name: validate bootstrap stack
+        run: |
+          terraform -chdir=bootstrap init -backend=false
+          terraform -chdir=bootstrap validate
+
       - uses: terraform-linters/setup-tflint@v4
 
       - name: tflint
