@@ -91,13 +91,29 @@ jobs:
       - name: ECR vulnerability scan summary
         if: steps.gate.outputs.deploy == 'true'
         continue-on-error: true # informational - don't block the demo on base-image CVEs
+        env:
+          TAG: ${{ steps.meta.outputs.short_sha }}
         run: |
-          aws ecr wait image-scan-complete --repository-name "$ECR_REPOSITORY" --image-id imageTag=${{ steps.meta.outputs.short_sha }}
-          COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
-            --image-id imageTag=${{ steps.meta.outputs.short_sha }} \
-            --query 'imageScanFindings.findingSeverityCounts' --output json)
-          echo "Scan findings: $COUNTS"
-          { echo "### ECR scan findings"; echo '```json'; echo "$COUNTS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Scan-on-push starts asynchronously, so poll. If no scan has appeared after ~30s, start one.
+          STATUS=NOT_FOUND
+          for i in $(seq 1 18); do
+            STATUS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" --image-id imageTag="$TAG" \
+              --query 'imageScanStatus.status' --output text 2>/dev/null || echo NOT_FOUND)
+            echo "Scan status: $STATUS"
+            case "$STATUS" in
+              COMPLETE|ACTIVE|FAILED|UNSUPPORTED_IMAGE) break ;;
+            esac
+            if [[ "$STATUS" == "NOT_FOUND" && $i -eq 3 ]]; then
+              echo "No scan registered yet - starting one manually"
+              aws ecr start-image-scan --repository-name "$ECR_REPOSITORY" --image-id imageTag="$TAG" > /dev/null || true
+            fi
+            sleep 10
+          done
+          COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" --image-id imageTag="$TAG" \
+            --query 'imageScanFindings.findingSeverityCounts' --output json 2>/dev/null || echo '"unavailable"')
+          [[ "$COUNTS" == "null" ]] && COUNTS='{} (no findings)'
+          echo "Scan status: $STATUS - findings: $COUNTS"
+          { echo "### ECR scan ($STATUS)"; echo '```json'; echo "$COUNTS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Roll the ECS service (if the demo stack is up)
         if: steps.gate.outputs.deploy == 'true'
