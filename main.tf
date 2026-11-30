@@ -1,3 +1,9 @@
+# The ECR repo lives in the long-lived bootstrap/ stack so the image survives a destroy of this one.
+# If this lookup fails, apply bootstrap/ and run the deploy-app workflow first (see README).
+data "aws_ecr_repository" "app" {
+  name = var.name
+}
+
 module "ecs_web_app" {
   source = "./modules/ecs_web_app"
 
@@ -8,7 +14,7 @@ module "ecs_web_app" {
   az_count = 2
 
   # Container / service
-  container_image = "public.ecr.aws/nginx/nginx:stable-alpine"
+  container_image = "${data.aws_ecr_repository.app.repository_url}:${var.image_tag}"
   container_port  = 80
   task_cpu        = 256
   task_memory     = 512

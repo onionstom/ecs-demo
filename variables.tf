@@ -10,6 +10,12 @@ variable "name" {
   default     = "ecs-demo"
 }
 
+variable "image_tag" {
+  description = "Tag in the ECR repo to run. CI pushes every build as both <git sha> and latest."
+  type        = string
+  default     = "latest"
+}
+
 variable "enable_waf" {
   description = "Attach a WAFv2 web ACL to the ALB"
   type        = bool
