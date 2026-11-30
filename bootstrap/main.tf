@@ -70,11 +70,12 @@ data "aws_iam_policy_document" "github_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only this repo, only this branch - a fork or feature branch can't deploy.
+    # Only this repo (pinned by immutable owner/repo ID), only this branch - a fork, feature branch
+    # or a re-created repo with the same name can't deploy.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/${var.github_branch}"]
+      values   = ["${var.github_sub_prefix}:ref:refs/heads/${var.github_branch}"]
     }
   }
 }
