@@ -5,6 +5,7 @@
 #   ./scripts/demo.sh rate   - hammers the ALB until the WAF rate rule returns 429
 #   ./scripts/demo.sh exec   - ECS Exec into a running task
 #   ./scripts/demo.sh scale N - set desired count to N and watch tasks come up
+#   ./scripts/demo.sh watch  - 1 req/s showing task + build; run during a deploy to watch it roll
 # URL defaults to `terraform output -raw app_url`; override with URL=... ./scripts/demo.sh lb
 set -euo pipefail
 
@@ -18,6 +19,14 @@ case "$MODE" in
     for i in $(seq 1 10); do
       printf '%2d  %s\n' "$i" "$(curl -s "$URL/whoami.txt")"
       sleep 0.3
+    done
+    ;;
+
+  watch)
+    echo "Polling $URL/whoami.txt every second (Ctrl+C to stop). Push a change to app/ and watch the build roll over..."
+    while true; do
+      printf '%s  %s\n' "$(date +%H:%M:%S)" "$(curl -s --max-time 2 "$URL/whoami.txt" || echo 'no response')"
+      sleep 1
     done
     ;;
 
@@ -68,6 +77,6 @@ case "$MODE" in
     ;;
 
   *)
-    sed -n '2,9p' "$0"; exit 1
+    sed -n '2,10p' "$0"; exit 1
     ;;
 esac
