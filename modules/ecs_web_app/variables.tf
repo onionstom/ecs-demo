@@ -32,9 +32,8 @@ variable "az_count" {
 # ECS
 
 variable "container_image" {
-  description = "Container image for the service"
+  description = "Full image reference for the service, e.g. <account>.dkr.ecr.<region>.amazonaws.com/ecs-demo:latest"
   type        = string
-  default     = "public.ecr.aws/nginx/nginx:stable-alpine"
 }
 
 variable "container_port" {
