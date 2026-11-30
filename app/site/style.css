@@ -1,0 +1,329 @@
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --text: #1a1d23;
+  --muted: #5b6270;
+  --line: #e3e6eb;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --chip: #f1f3f6;
+  --ok: #16a34a;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1116;
+    --surface: #161b22;
+    --text: #e6e8eb;
+    --muted: #9aa3ae;
+    --line: #262d36;
+    --accent: #6ea0ff;
+    --accent-soft: #1a2640;
+    --chip: #1f252e;
+    --ok: #3fb950;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 48px 20px 120px;
+}
+
+/* Header */
+
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 36px 36px 28px;
+  box-shadow: var(--shadow);
+}
+
+.live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, .5);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  70% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+h1 {
+  margin: 0;
+  font-size: clamp(32px, 6vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -.02em;
+}
+
+.role {
+  margin: 6px 0 16px;
+  font-size: 18px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.role span { margin: 0 6px; opacity: .5; }
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.summary { margin: 0; }
+
+/* Sections */
+
+section, .how { margin-top: 40px; }
+
+h2 {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.skill-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+.skill-group h3 { margin: 0 0 10px; font-size: 15px; }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-size: 13px;
+}
+
+/* Jobs */
+
+.job {
+  position: relative;
+  padding: 0 0 28px 24px;
+  border-left: 2px solid var(--line);
+}
+
+.job::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+}
+
+.job:last-child { padding-bottom: 0; }
+
+.job h3 { margin: 0; font-size: 18px; line-height: 1.35; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.org { color: var(--text); font-weight: 600; }
+
+.dates {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.job h4 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.job ul { margin: 0; padding-left: 18px; }
+.job li { margin: 4px 0; }
+.job li::marker { color: var(--accent); }
+
+.earlier { list-style: none; padding-left: 0 !important; }
+
+.earlier li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+}
+
+.earlier .org { font-weight: 500; color: var(--muted); }
+
+.certs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.certs li {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+
+.refs { color: var(--muted); font-size: 14px; }
+
+/* How this is served */
+
+.how {
+  padding: 24px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.how p { margin: 0; }
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px !important;
+}
+
+.flow span:not(.arrow) {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.arrow { color: var(--muted); }
+
+/* Task badge */
+
+.badge {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  line-height: 1.35;
+  z-index: 10;
+}
+
+.badge[hidden] { display: none; }
+
+.dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+}
+
+.badge-text { display: grid; }
+.badge-label { color: var(--muted); }
+.badge-sub { color: var(--muted); }
+.badge code { font: 600 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); }
+
+/* Small screens */
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 120px; }
+  .hero { padding: 24px 20px 20px; }
+  .skills, .certs { grid-template-columns: 1fr; }
+  .job { padding-left: 18px; }
+  .dates { margin-left: 0; width: 100%; }
+  .badge { left: 16px; right: 16px; }
+}
+
+/* Print: a clean CV, no live bits */
+
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .page { padding: 0; max-width: none; }
+  .hero, .skill-group, .certs li { box-shadow: none; border-color: #ccc; }
+  .live-tag, .badge, .how { display: none !important; }
+  .job { break-inside: avoid; }
+}
