@@ -16,6 +16,21 @@ resource "aws_ecr_repository" "app" {
   }
 }
 
+# Scanning is driven by the registry-level config - the repo's scan_on_push flag alone isn't honoured.
+# NB: this is a per-region singleton for the whole account registry; the rule below is scoped to this repo.
+resource "aws_ecr_registry_scanning_configuration" "this" {
+  scan_type = "BASIC"
+
+  rule {
+    scan_frequency = "SCAN_ON_PUSH"
+
+    repository_filter {
+      filter      = var.name
+      filter_type = "WILDCARD"
+    }
+  }
+}
+
 resource "aws_ecr_lifecycle_policy" "app" {
   repository = aws_ecr_repository.app.name
 
@@ -104,6 +119,7 @@ data "aws_iam_policy_document" "github_deploy" {
       "ecr:GetDownloadUrlForLayer",
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
+      "ecr:StartImageScan",
       "ecr:UploadLayerPart",
     ]
     resources = [aws_ecr_repository.app.arn]
